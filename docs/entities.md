@@ -100,7 +100,7 @@ For the coastal office of a `NOAA Surf` entry *(NOAA {OFFICE} Surf)*:
 - **Rip Current Risk**: Risk level (Low, Moderate, High) from the office's Surf Zone Forecast
 - **Unsafe to Swim**: Binary sensor that turns on when the Surf Zone Forecast gives a high rip current risk; the `risk_level` attribute has the level
 - **Water Temperature**: Water temperature in °F (°C) from the office's NOAA tide station. Only created for offices with one
-- **Surf Height**: Wave height in feet (meters) from the office's NDBC buoy. Only created for offices with one
+- **Surf Height**: Wave height in feet (meters) from the office's NDBC buoy. Only created for offices with one. When the buoy hasn't reported a height for 6 hours, it's the first height in the office's Surf Zone Forecast instead, the middle of a range such as 2 to 4 feet, or `unknown` if there is none. The `wave_height_source` attribute is there only while the height is the buoy's
 
 Rip Current Risk and Unsafe to Swim are `unknown` while the Surf Zone Forecast can't be fetched, rather than reading as safe. An entry upgraded from 0.7.x keeps any Water Temperature or Surf Height it had, read from the forecast text where the office has no station.
 

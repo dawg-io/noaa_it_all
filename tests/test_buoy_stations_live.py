@@ -1,7 +1,7 @@
 """Live check that every office's NDBC buoy still reports wave height.
 
 NDBC retires, moves and recovers buoys without notice, and the integration
-only logs a warning when one stops. This asks NDBC directly, so it is skipped
+then quietly uses the forecast's surf height. This asks NDBC directly, so it is skipped
 unless NOAA_LIVE_TESTS=1 and pull requests never depend on NDBC being up.
 The Buoy stations workflow runs it every week.
 """
@@ -101,11 +101,12 @@ class TestBuoyStationsLive(unittest.TestCase):
                 self._text(office, station)
 
     def test_integration_reads_a_wave_height(self):
+        now = datetime.now(timezone.utc)
         for office, station in OFFICE_BUOY_STATIONS.items():
             with self.subTest(office=office, station=station):
                 self.assertIsNotNone(
-                    parse_ndbc_wave_height(self._text(office, station)),
-                    f"{office}: {station} has no wave height",
+                    parse_ndbc_wave_height(self._text(office, station), now),
+                    f"{office}: {station} has no recent wave height",
                 )
 
     def test_wave_height_is_recent(self):
