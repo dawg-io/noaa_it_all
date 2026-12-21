@@ -13,15 +13,15 @@ permissions:
 jobs:
   check:
     # Fixes land in the dev fork, so only it needs the alert.
-    if: github.repository == 'turbo5000c/dev-noaa_it_all'
+    if: github.repository == 'turbo5000c-labs/dev-noaa_it_all'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.14"
 
       - name: Install dependencies
         run: |

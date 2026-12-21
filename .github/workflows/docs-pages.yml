@@ -2,7 +2,7 @@ name: Documentation Site
 
 # Builds docs/ into the Starlight site in website/ and checks its links on every
 # pull request and push that touches them. Only the public repository's main
-# deploys it to GitHub Pages; in turbo5000c/dev-noaa_it_all it builds and
+# deploys it to GitHub Pages; in turbo5000c-labs/dev-noaa_it_all it builds and
 # checks but never publishes a second site.
 
 on:

@@ -26,6 +26,11 @@ _MAX_AGE = timedelta(hours=24)
 # The farthest buoy is TAE's, 244 km from the office. 41047, which MFL mapped to until
 # 0.9.1, is 907 km away in the Bahamas.
 _MAX_DISTANCE_KM = 300
+# Mapped buoys known to be down, with no other near the office. Surf Height comes from the
+# forecast meanwhile, and from the buoy once it's back.
+_KNOWN_DOWN = {
+    "42092",  # CRP, since 7 November 2026
+}
 
 
 def _fetch(url):
@@ -80,6 +85,8 @@ def _distance_km(a, b):
 class TestBuoyStationsLive(unittest.TestCase):
     """Each station answers, reports a recent wave height, and sits near its office."""
 
+    WORKING = {office: station for office, station in OFFICE_BUOY_STATIONS.items() if station not in _KNOWN_DOWN}
+
     @classmethod
     def setUpClass(cls):
         cls.realtime = {
@@ -96,13 +103,13 @@ class TestBuoyStationsLive(unittest.TestCase):
         return text
 
     def test_station_answers(self):
-        for office, station in OFFICE_BUOY_STATIONS.items():
+        for office, station in self.WORKING.items():
             with self.subTest(office=office, station=station):
                 self._text(office, station)
 
     def test_integration_reads_a_wave_height(self):
         now = datetime.now(timezone.utc)
-        for office, station in OFFICE_BUOY_STATIONS.items():
+        for office, station in self.WORKING.items():
             with self.subTest(office=office, station=station):
                 self.assertIsNotNone(
                     parse_ndbc_wave_height(self._text(office, station), now),
@@ -111,11 +118,25 @@ class TestBuoyStationsLive(unittest.TestCase):
 
     def test_wave_height_is_recent(self):
         now = datetime.now(timezone.utc)
-        for office, station in OFFICE_BUOY_STATIONS.items():
+        for office, station in self.WORKING.items():
             with self.subTest(office=office, station=station):
                 taken = _latest_wave_reading(self._text(office, station))
                 self.assertIsNotNone(taken, f"{office}: {station} has no wave height")
                 self.assertLess(now - taken, _MAX_AGE, f"{office}: {station}'s last wave height is from {taken}")
+
+    def test_known_down_stations_are_still_down(self):
+        """Fails when one is back, so that it's checked again like the others."""
+        now = datetime.now(timezone.utc)
+        for station in _KNOWN_DOWN:
+            with self.subTest(station=station):
+                text, err = self.realtime[station]
+                # NDBC deletes the file about 45 days after the last report. Any other error says nothing.
+                if err is not None and getattr(err, "code", None) != 404:
+                    self.fail(f"{NDBC_REALTIME_URL.format(station=station)} failed: {err}")
+                self.assertIsNone(
+                    parse_ndbc_wave_height(text or "", now),
+                    f"{station} reports again: take it out of _KNOWN_DOWN",
+                )
 
     def test_station_is_near_its_office(self):
         for office, station in OFFICE_BUOY_STATIONS.items():
