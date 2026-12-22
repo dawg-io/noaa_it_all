@@ -992,6 +992,30 @@ class TestFailureMessagesNameTheCause(unittest.TestCase):
                     self.assertNotIn("39.7392", message)
                     self.assertNotIn("104.9903", message)
 
+    def test_successful_lookups_log_the_location_at_debug_only(self):
+        """The gridpoint in a forecast URL is a 2.5 km square around the home."""
+        from noaa_it_all.coordinator import (
+            CloudCoverCoordinator, ForecastCoordinator, ObservationsCoordinator,
+        )
+        grid = "https://api.weather.gov/gridpoints/BOU/63,62"
+        by_url = {
+            "/points/": _FakeResponse({"properties": {
+                "observationStations": f"{grid}/stations", "forecast": f"{grid}/forecast",
+                "forecastHourly": f"{grid}/forecast/hourly", "forecastGridData": grid,
+            }}),
+            f"{grid}/stations": _FakeResponse({"features": [{"properties": {"stationIdentifier": "KBKF"}}]}),
+        }
+        for coordinator, resolve in (
+            (ObservationsCoordinator(HASS, "BOU", 39.7392, -104.9903), "_resolve_station"),
+            (ForecastCoordinator(HASS, "BOU", 39.7392, -104.9903), "_resolve_forecast_urls"),
+            (CloudCoverCoordinator(HASS, "BOU", 39.7392, -104.9903), "_resolve_gridpoint_url"),
+        ):
+            with self.subTest(resolve=resolve):
+                with self.assertLogs("noaa_it_all.coordinator", level="DEBUG") as logs:
+                    _run(getattr(coordinator, resolve)(_FakeSession(by_url=by_url), {}))
+                self.assertTrue(any("Found" in r.getMessage() for r in logs.records))
+                self.assertEqual([r.getMessage() for r in logs.records if r.levelname != "DEBUG"], [])
+
     def test_a_missing_gridpoint_does_not_name_the_coordinates(self):
         from noaa_it_all.coordinator import CloudCoverCoordinator
         coordinator = CloudCoverCoordinator(HASS, "ILM", 39.7392, -104.9903)
@@ -1029,12 +1053,12 @@ class TestSurfForecastFailure(unittest.TestCase):
         async def json(self, **kwargs):
             return self._payload
 
-    def _fetch(self, srf_result):
+    def _fetch(self, srf_result, buoy="#YY MM DD"):
         from noaa_it_all.coordinator import SurfCoordinator
         session = _FakeSession(by_url={
             "product=SRF": srf_result,
             "tidesandcurrents": self._Response(payload={"data": []}),
-            "ndbc.noaa.gov": self._Response(text="#YY MM DD"),
+            "ndbc.noaa.gov": self._Response(text=buoy),
         })
         coordinator = SurfCoordinator(HASS, "ILM", tide_station="8658163", buoy_station="41110")
         with _with_session(session):
@@ -1054,6 +1078,38 @@ class TestSurfForecastFailure(unittest.TestCase):
     def test_successful_fetch_still_returns_the_text(self):
         data = self._fetch(self._Response(text="HIGH RIP CURRENT RISK"))
         self.assertEqual(data["forecast_text"], "high rip current risk")
+
+    def test_a_stopped_buoy_gives_no_wave_height(self):
+        """Its last reading, weeks old, was the wave height until 0.12.1."""
+        from parsers import parse_ndbc_wave_height
+        buoy = "2026 11 07 03 30  MM   MM   MM   0.7     5   3.2  97     MM    MM  25.0\n"
+        with patch("noaa_it_all.coordinator.parse_ndbc_wave_height", parse_ndbc_wave_height):
+            data = self._fetch(self._Response(text="Surf Height...2 to 4 feet."), buoy=buoy)
+        self.assertNotIn("wave_height_ft", data)
+        self.assertNotIn("wave_height_source", data)
+        self.assertEqual(data["forecast_text"], "surf height...2 to 4 feet.")
+
+    def test_a_silent_buoy_is_logged_once_until_it_reports_again(self):
+        """NDBC deletes a stopped buoy's file after 45 days, which logged a 404 on every poll."""
+        from noaa_it_all.coordinator import SurfCoordinator
+        coordinator = SurfCoordinator(HASS, "CRP", buoy_station="42092")
+
+        def poll(buoy):
+            session = _FakeSession(by_url={"product=SRF": self._Response(text="srf"), "ndbc.noaa.gov": buoy})
+            with _with_session(session):
+                _run(coordinator._async_update_data())
+
+        with self.assertLogs("noaa_it_all.coordinator", level="WARNING") as logs, \
+                patch("noaa_it_all.coordinator.parse_ndbc_wave_height", side_effect=[None, 2.3]):
+            poll(self._Response())  # its last reading is too old
+            poll(OSError("404"))    # then its file is gone
+            poll(self._Response())  # it reports again
+            poll(OSError("404"))
+        self.assertEqual([r.getMessage() for r in logs.records], [
+            f"No current wave height from NDBC buoy 42092 ({why}); until there is, "
+            "Surf Height uses the forecast's, if it gives one"
+            for why in ("no recent wave height", "OSError: 404")
+        ])
 
 
 class TestEclipseCoordinator(unittest.TestCase):

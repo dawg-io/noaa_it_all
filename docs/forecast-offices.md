@@ -43,6 +43,6 @@
 | Tampa, FL | `TBW` | ✓ | ✓ |
 | Wilmington, NC | `ILM` | ✓ | ✓ |
 
-Brownsville has no surf height buoy: the one it shared with Corpus Christi was recovered and no other buoy nearby reports wave height. Some offices, such as the Great Lakes ones, only issue Surf Zone Forecasts in their summer season.
+Brownsville has no surf height buoy: the one it shared with Corpus Christi was recovered and no other buoy nearby reports wave height. Corpus Christi's own buoy stopped reporting in November 2026, so its Surf Height comes from the Surf Zone Forecast until the buoy is back. Some offices, such as the Great Lakes ones, only issue Surf Zone Forecasts in their summer season.
 
 **Nearshore marine forecasts** come from the Great Lakes offices: Buffalo (BUF), Cleveland (CLE), Detroit (DTX), Duluth (DLH), Gaylord (APX), Grand Rapids (GRR), Green Bay (GRB), Marquette (MQT), Milwaukee (MKX), Chicago (LOT) and Northern Indiana (IWX).

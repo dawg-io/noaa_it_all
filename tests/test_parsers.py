@@ -329,6 +329,39 @@ class TestSurfParsing(unittest.TestCase):
     def test_surf_height_none(self):
         self.assertIsNone(parse_surf_height("no surf data here"))
 
+    def test_surf_height_as_the_offices_word_it(self):
+        """Taken from the forecasts of 21 December 2026."""
+        for line, height in (
+            ("Surf Height.................Around 1 foot.", "1"),
+            ("Surf Height.................1 foot or less.", "1"),
+            ("Surf Height...................15 to 19 ft.", "15-19"),
+            ("Surf Height...................Northwest facing beaches - 6 to\n"
+             "                              9 feet. South facing beaches - 3 to 5 feet.", "6-9"),
+            ("Surf Height...\n   East Coast...............7 to 10 feet.", "7-10"),
+            ("Surf Height North Facing Reefs............7 to 9 feet.", "7-9"),
+            (".TUESDAY NIGHT...Surf height around\n2 feet. Partly cloudy.", "2"),
+        ):
+            with self.subTest(line):
+                self.assertEqual(parse_surf_height(line), height)
+
+    def test_surf_height_is_the_first_days(self):
+        """A first height that couldn't be read gave a later day's instead."""
+        text = (
+            ".TONIGHT...\nSurf Height.................{}\nWinds.......................South 5 mph.\n\n"
+            ".TUESDAY...\nSurf Height.................3 to 6 feet.\n"
+        )
+        self.assertEqual(parse_surf_height(text.format("Around 3 feet.")), "3")
+        self.assertIsNone(parse_surf_height(text.format("Not available.")))
+
+    def test_surf_height_is_not_another_fields_height(self):
+        for text in (
+            "Surf Height...Not available.\n  Seas...2 to 4 feet.",
+            "Surf Height...Not available.\nSeas...2 to 4 feet.",
+            "Surf Height...\nSeas...2 to 4 feet.",
+        ):
+            with self.subTest(text):
+                self.assertIsNone(parse_surf_height(text))
+
     def test_water_temp_mid(self):
         self.assertEqual(parse_water_temperature("water temperature...........in the mid 80s."), "83-87")
 
@@ -392,6 +425,7 @@ class TestCoopsWaterTemperature(unittest.TestCase):
 class TestNdbcWaveHeight(unittest.TestCase):
     """Tests for NDBC real-time wave height text parsing."""
 
+    NOW = datetime(2026, 3, 31, 3, 0, tzinfo=timezone.utc)
     SAMPLE_TEXT = (
         "#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   "
         "PRES  ATMP  WTMP  DEWP  VIS PTDY  TIDE\n"
@@ -402,7 +436,7 @@ class TestNdbcWaveHeight(unittest.TestCase):
     )
 
     def test_valid_data(self):
-        result = parse_ndbc_wave_height(self.SAMPLE_TEXT)
+        result = parse_ndbc_wave_height(self.SAMPLE_TEXT, self.NOW)
         self.assertIsNotNone(result)
         self.assertAlmostEqual(result, 3.6, places=1)
 
@@ -412,14 +446,14 @@ class TestNdbcWaveHeight(unittest.TestCase):
             "#yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT\n"
             "2026 03 31 02 30  MM   MM   MM    MM     6   4.8 127\n"
         )
-        self.assertIsNone(parse_ndbc_wave_height(text))
+        self.assertIsNone(parse_ndbc_wave_height(text, self.NOW))
 
     def test_empty_text(self):
-        self.assertIsNone(parse_ndbc_wave_height(""))
+        self.assertIsNone(parse_ndbc_wave_height("", self.NOW))
 
     def test_only_headers(self):
         text = "#YY  MM DD hh mm WVHT\n#yr  mo dy hr mn    m\n"
-        self.assertIsNone(parse_ndbc_wave_height(text))
+        self.assertIsNone(parse_ndbc_wave_height(text, self.NOW))
 
     def test_multiple_lines_first_missing_wvht(self):
         text = (
@@ -428,7 +462,7 @@ class TestNdbcWaveHeight(unittest.TestCase):
             "2026 03 31 02 30  MM   MM   MM    MM     6   4.8 127\n"
             "2026 03 31 02 00  90   10   12   1.0     7   5.0 090\n"
         )
-        result = parse_ndbc_wave_height(text)
+        result = parse_ndbc_wave_height(text, self.NOW)
         self.assertIsNotNone(result)
         self.assertAlmostEqual(result, 3.3, places=1)
 
@@ -442,7 +476,30 @@ class TestNdbcWaveHeight(unittest.TestCase):
                     f"2026 03 31 02 30  MM   MM   MM   {value}     6   4.8 127\n"
                     "2026 03 31 02 00  90   10   12   1.0     7   5.0 090\n"
                 )
-                self.assertEqual(parse_ndbc_wave_height(text), 3.3)
+                self.assertEqual(parse_ndbc_wave_height(text, self.NOW), 3.3)
+
+    def test_a_stopped_buoys_last_reading_is_not_the_current_height(self):
+        """42092 stopped on 7 November 2026; six weeks later its 0.7 m still showed as Surf Height."""
+        taken = datetime(2026, 3, 31, 2, 30, tzinfo=timezone.utc)
+        for age, height in ((timedelta(hours=6), 3.6), (timedelta(hours=6, minutes=1), None),
+                            (timedelta(days=44), None)):
+            with self.subTest(age):
+                self.assertEqual(parse_ndbc_wave_height(self.SAMPLE_TEXT, taken + age), height)
+
+    def test_newer_rows_without_a_height_dont_hide_its_age(self):
+        """A buoy whose wave sensor fails goes on reporting the rest."""
+        text = (
+            "2026 03 31 02 30  MM   MM   MM    MM     6   4.8 127\n"
+            "2026 03 28 02 00  90   10   12   1.0     7   5.0 090\n"
+        )
+        self.assertIsNone(parse_ndbc_wave_height(text, self.NOW))
+
+    def test_a_row_without_a_readable_time_is_skipped(self):
+        text = (
+            "2026 13 31 02 30  MM   MM   MM   2.0     6   4.8 127\n"
+            "2026 03 31 02 00  90   10   12   1.0     7   5.0 090\n"
+        )
+        self.assertEqual(parse_ndbc_wave_height(text, self.NOW), 3.3)
 
 
 # ---------------------------------------------------------------

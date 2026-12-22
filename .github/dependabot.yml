@@ -1,0 +1,23 @@
+# Monthly updates for the workflows and the documentation site, one pull request for each.
+# The integration has no packages of its own: it uses what Home Assistant ships.
+# This is for the public repository, whose staging takes pull requests. GitHub leaves it off in
+# forks, which get the updates when they sync.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: staging
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /website
+    target-branch: staging
+    schedule:
+      interval: monthly
+    groups:
+      docs-site:
+        patterns: ["*"]

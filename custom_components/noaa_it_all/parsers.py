@@ -565,28 +565,37 @@ def parse_rip_current_risk(forecast_text: str) -> str:
     return "Low"
 
 
+# A surf height line: "Surf Height......2 to 4 feet.", "...Around 1 foot.", "...15 to 19 ft.",
+# or with the beaches first, on the same line or, when that has nothing else, indented on the next.
+_SURF_HEIGHT_LABEL = re.compile(r"\bsurf\s+height\b")
+_SURF_HEIGHT_AMOUNT = re.compile(r"\b(\d+)(?:\s*(?:to|-)\s*(\d+))?\s*(?:feet|foot|ft)\b")
+_SURF_HEIGHT_ON_NEXT_LINE = re.compile(r"[.\s]*\n")
+# The next line with a label of its own ("Weather......Sunny", ".TONIGHT...") or the zone's end.
+_SRF_NEXT_LABEL = re.compile(r"\n(?:[^\n]*\.\.|&&|\$\$)")
+_SRF_NEXT_UNINDENTED_LABEL = re.compile(r"\n(?:\S[^\n]*\.\.|&&|\$\$)")
+
+
 def parse_surf_height(forecast_text: str) -> Optional[str]:
     """Parse surf height from forecast text (case-insensitive).
 
     Returns a string like ``"2-4"`` (range) or ``"3"`` (single), or *None*.
+
+    Only the first surf height counts: the text goes on to the coming days, so
+    when that one can't be read the next would be another day's.
     """
     text = forecast_text.lower()
-    height_patterns = [
-        r"surf\s+height\.+(\d+)\s+to\s+(\d+)\s+feet",
-        r"surf\s+height\s+(\d+)\s+to\s+(\d+)\s+feet",
-        r"surf\s+height\.+(\d+)\s+feet",
-        r"surf\s+height\s+(\d+)\s+feet",
-        r"surf\s+height\s+(\d+)\s+to\s+(\d+)\s+feet",
-        r"surf\s+(\d+)\s+to\s+(\d+)\s+feet",
-    ]
-
-    for pattern in height_patterns:
-        match = re.search(pattern, text)
-        if match:
-            if len(match.groups()) == 2:
-                return f"{int(match.group(1))}-{int(match.group(2))}"
-            return match.group(1)
-    return None
+    label = _SURF_HEIGHT_LABEL.search(text)
+    if label:
+        beaches_below = _SURF_HEIGHT_ON_NEXT_LINE.match(text, label.end())
+        next_label = _SRF_NEXT_UNINDENTED_LABEL if beaches_below else _SRF_NEXT_LABEL
+        end = next_label.search(text, label.end())
+        match = _SURF_HEIGHT_AMOUNT.search(text, label.end(), end.start() if end else len(text))
+    else:
+        match = re.search(r"surf\s+(\d+)\s+to\s+(\d+)\s+feet", text)
+    if not match:
+        return None
+    low, high = match.groups()
+    return f"{int(low)}-{int(high)}" if high else str(int(low))
 
 
 def parse_water_temperature(forecast_text: str) -> Optional[str]:
@@ -651,16 +660,21 @@ def parse_coops_water_temperature(data: Dict[str, Any]) -> Optional[float]:
 # Meters-to-feet conversion factor
 _M_TO_FT = 3.28084
 
+# The buoys report waves at least hourly, and the longest gap in 45 days of the mapped ones was
+# 3 hours. NDBC keeps a stopped buoy's last readings in its file for weeks.
+_NDBC_MAX_AGE = timedelta(hours=6)
 
-def parse_ndbc_wave_height(text: str) -> Optional[float]:
+
+def parse_ndbc_wave_height(text: str, now: datetime) -> Optional[float]:
     """Extract significant wave height in feet from NDBC real-time text.
 
     The text is the standard meteorological data file
     (``/data/realtime2/{station}.txt``).  The first non-comment line
     after the two header rows is the most recent observation.
 
-    Returns *None* when no valid reading is found or the value is ``MM``
-    (missing).
+    Returns *None* when no valid reading is found, the value is ``MM``
+    (missing), or the newest reading is too old at *now* to be the current
+    height.
     """
     for line in text.splitlines():
         if line.startswith("#"):
@@ -680,6 +694,14 @@ def parse_ndbc_wave_height(text: str) -> Optional[float]:
         if not math.isfinite(height):
             # "nan" or "inf" parse as floats but are no reading either.
             continue
+        try:
+            taken = datetime(*map(int, parts[:5]), tzinfo=timezone.utc)
+        except ValueError:
+            # No telling how old it is; try the next line.
+            continue
+        if now - taken > _NDBC_MAX_AGE:
+            # Rows are newest first, so the rest are older still.
+            return None
         return round(height * _M_TO_FT, 1)
     return None
 

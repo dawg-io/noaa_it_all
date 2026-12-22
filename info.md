@@ -27,7 +27,7 @@ Comprehensive NOAA data integration providing weather observations, forecasts, a
 
 ### 🌊 Surf & Ocean Conditions (Any Coast)
 - **Rip Current Risk** - Low/Moderate/High risk from the NWS Surf Zone Forecast of the coastal office you choose
-- **Surf Height** - Wave height from the office's NDBC buoy, where it has one
+- **Surf Height** - Wave height from the office's NDBC buoy, where it has one, or the Surf Zone Forecast while the buoy isn't reporting
 - **Water Temperature** - Water temperature from the office's NOAA tide station, where it has one
 - **Unsafe to Swim** - Binary sensor for a high rip current risk
 

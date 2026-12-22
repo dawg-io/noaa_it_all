@@ -24,7 +24,8 @@
   - Flood, winter storm, and environmental alerts
   - Real-time alert monitoring with automatic filtering
 - **Rip Current/Surf Data**: NWS Surf Zone Forecasts (SRF products) for rip current risk,
-  water temperature from NOAA CO-OPS tide stations, and surf height from NDBC buoys
+  water temperature from NOAA CO-OPS tide stations, and surf height from NDBC buoys, or
+  from the Surf Zone Forecast while a buoy isn't reporting
 - **Marine Forecasts**: NWS Nearshore Marine Forecasts (NSH products) from the Great Lakes offices,
   and the NWS active alerts for each marine zone (advisories, warnings and watches) for its Hazard sensor.
   The zones offered at setup come from `marine_zones.py`, generated from NWS by `scripts/build_marine_zones.py`
