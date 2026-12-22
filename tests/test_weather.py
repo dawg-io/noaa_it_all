@@ -140,7 +140,7 @@ class TestAsyncAddedToHass(unittest.TestCase):
     """Tests for async_added_to_hass lifecycle."""
 
     def _run(self, coro):
-        return asyncio.get_event_loop().run_until_complete(coro)
+        return asyncio.run(coro)
 
     def _make(self, obs_data=None, forecast_data=None):
         from noaa_it_all.weather import NOAAWeather

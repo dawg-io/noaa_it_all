@@ -1,8 +1,7 @@
 """The NDBC buoy behind each office's Surf Height.
 
-A buoy that stops reporting, or one off the wrong coast, fails quietly: the
-integration logs a warning on every poll and Surf Height falls back to the
-forecast text. These tests run offline; test_buoy_stations_live.py asks NDBC
+A buoy that stops reporting, or one off the wrong coast, fails quietly:
+Surf Height falls back to the forecast text. These tests run offline; test_buoy_stations_live.py asks NDBC
 whether each station still reports.
 """
 

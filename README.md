@@ -7,6 +7,9 @@
 [![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
 [![GitHub Release](https://img.shields.io/github/v/release/dawg-io/noaa_it_all?style=for-the-badge&color=green)](https://github.com/dawg-io/noaa_it_all/releases)
 [![Downloads](https://img.shields.io/github/downloads/dawg-io/noaa_it_all/total?style=for-the-badge&color=green&label=Downloads)](https://github.com/dawg-io/noaa_it_all/releases)
+[![Tests](https://img.shields.io/github/actions/workflow/status/dawg-io/noaa_it_all/tests.yml?branch=main&style=for-the-badge&label=Tests)](https://github.com/dawg-io/noaa_it_all/actions/workflows/tests.yml)
+[![hassfest](https://img.shields.io/github/actions/workflow/status/dawg-io/noaa_it_all/hassfest.yml?branch=main&style=for-the-badge&label=hassfest)](https://github.com/dawg-io/noaa_it_all/actions/workflows/hassfest.yml)
+[![HACS validation](https://img.shields.io/github/actions/workflow/status/dawg-io/noaa_it_all/hacs-validate.yml?branch=main&style=for-the-badge&label=HACS%20validation)](https://github.com/dawg-io/noaa_it_all/actions/workflows/hacs-validate.yml)
 [![License](https://img.shields.io/github/license/dawg-io/noaa_it_all?style=for-the-badge&color=green)](https://github.com/dawg-io/noaa_it_all/blob/main/LICENSE)
 
 <p align="center">

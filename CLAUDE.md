@@ -239,7 +239,7 @@ pull request there, Claude prepares it and the person opens it.
 
 ## Maintainer's fork
 
-This section applies only in `turbo5000c/dev-noaa_it_all`, the maintainer's development fork
+This section applies only in `turbo5000c-labs/dev-noaa_it_all`, the maintainer's development fork
 (check `git remote get-url origin`). Elsewhere, skip it.
 
 ### Commits and pull requests
@@ -272,7 +272,7 @@ When asked for a "release to public":
    - Version bumps go through a normal pull request into this fork's `main` first.
 2. Give the maintainer these, each title and description in its own code block to copy and paste:
    - **Pull request link**:
-     `https://github.com/dawg-io/noaa_it_all/compare/staging...turbo5000c:main?expand=1`
+     `https://github.com/dawg-io/noaa_it_all/compare/staging...turbo5000c-labs:main?expand=1`
    - **Pull request title**: `Release X.Y.Z: <one-line summary>`.
    - **Pull request description**: following `.github/PULL_REQUEST_TEMPLATE.md`, listing the
      changes since the public `main` from `CHANGELOG.md`, grouped by version.
